@@ -1,0 +1,9 @@
+{
+  "name": "practica-5-4-3d-iot",
+  "private": true,
+  "type": "module",
+  "description": "Gemelo digital 3D (three.js) de la excavadora IoT: replica en tiempo real los eventos WSS",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

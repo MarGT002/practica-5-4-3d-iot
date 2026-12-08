@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Gemelo digital 3D de la excavadora IoT: un modelo three.js que replica en tiempo real los movimientos recibidos por WSS.">
+  <meta name="theme-color" content="#0a0f1d">
+  <!-- CSP: GitHub Pages no permite cabeceras propias, se declara aquí. 127.0.0.1:8000 solo sirve para pruebas locales (?api=). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https://appt1.deguel.site wss://appt1.deguel.site http://127.0.0.1:8000 ws://127.0.0.1:8000; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Gemelo 3D · Excavadora IoT</title>
+  <script src="./assets/js/theme-boot.js"></script>
+  <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="./assets/css/ecosistema.css">
+  <link rel="stylesheet" href="./assets/css/ecosistema-admin.css">
+  <link rel="stylesheet" href="./assets/css/styles.css">
+</head>
+<body class="app-3d">
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <!-- ===================== ENCABEZADO (igual que CONTROL) ===================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="./assets/img/favicon.svg" alt="" width="34" height="34" class="brand-logo">
+        <div class="brand-text">
+          <span class="brand-kicker">Gemelo digital 3D</span>
+          <h1 class="brand-name">Excavadora IoT</h1>
+        </div>
+      </div>
+
+      <section class="status-strip" aria-label="Estado de conectividad">
+        <div class="status-chip" id="chip-ws" data-state="none" title="Sesión WSS de este navegador con el servidor.">
+          <i class="bi bi-broadcast status-icon" aria-hidden="true"></i>
+          <span class="status-label">WebSocket WSS</span><span class="status-value chip-v" aria-live="polite">Desconectado</span>
+        </div>
+        <div class="status-chip" id="chip-api" data-state="wait" title="Servidor AWS: responde /health.">
+          <i class="bi bi-cloud status-icon" aria-hidden="true"></i>
+          <span class="status-label">API AWS</span><span class="status-value chip-v" aria-live="polite">Verificando</span>
+        </div>
+        <div class="status-chip" id="chip-rds" data-state="none" title="Amazon RDS según /health/db.">
+          <i class="bi bi-database status-icon" aria-hidden="true"></i>
+          <span class="status-label">Amazon RDS</span><span class="status-value chip-v" aria-live="polite">Sin verificar</span>
+        </div>
+      </section>
+
+      <div class="topbar-actions">
+        <nav class="viewnav" aria-label="Aplicaciones del proyecto">
+          <a class="viewnav-link" href="https://appt1.deguel.site/control/"><i class="bi bi-controller" aria-hidden="true"></i><span>Control</span></a>
+          <a class="viewnav-link" href="https://appt1.deguel.site/cv/"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Visión</span></a>
+          <a class="viewnav-link" href="https://appt1.deguel.site/sensores/"><i class="bi bi-phone" aria-hidden="true"></i><span>Sensores</span></a>
+          <a class="viewnav-link" href="https://appt1.deguel.site/voz/"><i class="bi bi-mic" aria-hidden="true"></i><span>Voz</span></a>
+          <a class="viewnav-link" href="https://appt1.deguel.site/3d/" aria-current="page"><i class="bi bi-box" aria-hidden="true"></i><span>3D</span></a>
+        </nav>
+        <div class="user-menu" id="session-box" hidden>
+          <button type="button" class="user-btn" id="user-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="user-pop">
+            <span class="user-avatar" id="user-avatar" aria-hidden="true">?</span><span class="visually-hidden">Menú de usuario</span>
+          </button>
+          <div class="user-pop" id="user-pop" role="menu" hidden>
+            <p class="user-name" id="who-name">—</p>
+            <p class="user-role" id="who-role">—</p>
+            <button type="button" class="user-logout" id="btn-logout" role="menuitem"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión</button>
+          </div>
+        </div>
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false" aria-label="Activar modo claro" title="Cambiar a modo claro">
+          <i class="bi bi-sun-fill" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+    <!-- ===================== CONTENIDO ===================== -->
+  <main id="main" class="app-main" tabindex="-1">
+    <div class="view app-grid">
+
+      <section class="stage-col" aria-label="Gemelo digital">
+        <section class="panel viz" aria-label="Modelo 3D">
+          <div class="panel-head">
+            <h2 class="panel-title"><i class="bi bi-box" aria-hidden="true"></i> Gemelo 3D</h2>
+            <span class="mode-badge" id="twin-badge" data-state="IDLE" aria-live="polite">En espera</span>
+          </div>
+          <div class="scene-wrap">
+            <div class="scene" id="scene"></div>
+            <ul class="hud" id="hud" aria-label="Salidas activas"></ul>
+            <p class="scene-fallback" id="scene-fallback" hidden>Este navegador no tiene WebGL: no se puede dibujar el modelo 3D. La consola y las lecturas siguen funcionando.</p>
+          </div>
+        </section>
+
+        <div class="toolbar-row" role="toolbar" aria-label="Vista">
+          <div class="tb-group">
+            <button type="button" class="btn-aux btn-tool" id="btn-follow" aria-pressed="true"><i class="bi bi-crosshair" aria-hidden="true"></i><span>Seguir</span></button>
+            <button type="button" class="btn-aux btn-tool" id="btn-center"><i class="bi bi-camera" aria-hidden="true"></i><span>Centrar cámara</span></button>
+            <button type="button" class="btn-aux btn-tool" id="btn-reset"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Volver al origen</span></button>
+            <button type="button" class="btn-aux btn-tool" id="btn-trail"><i class="bi bi-eraser" aria-hidden="true"></i><span>Borrar rastro</span></button>
+          </div>
+        </div>
+
+        <dl class="readouts" aria-live="polite">
+          <div><dt><i class="bi bi-broadcast" aria-hidden="true"></i> Último evento WSS</dt><dd class="mono" id="ro-ws">—</dd><dd class="sub" id="ro-ws-sub">esperando eventos</dd></div>
+          <div><dt><i class="bi bi-lightning-charge" aria-hidden="true"></i> Salidas activas</dt><dd class="mono" id="ro-active">—</dd><dd class="sub" id="ro-active-sub">como en el firmware</dd></div>
+          <div><dt><i class="bi bi-geo" aria-hidden="true"></i> Posición · rumbo</dt><dd class="mono" id="ro-pos">—</dd><dd class="sub" id="ro-pos-sub">desde el origen</dd></div>
+          <div><dt><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Cabina · brazo</dt><dd class="mono" id="ro-arm">—</dd><dd class="sub" id="ro-arm-sub">ángulos del modelo</dd></div>
+          <div class="ro-net"><dt><i class="bi bi-lightbulb" aria-hidden="true"></i> Luces · motor</dt><dd class="mono" id="ro-fx">—</dd><dd class="sub" id="ro-fx-sub">estado alternado</dd></div>
+        </dl>
+      </section>
+
+      <aside class="side-col">
+        <section class="panel unit-panel" aria-labelledby="unit-title">
+          <h2 class="panel-title" id="unit-title"><i class="bi bi-truck-front" aria-hidden="true"></i> Unidad observada</h2>
+          <div class="unit-switch">
+            <label for="unit-select"><i class="bi bi-truck-front" aria-hidden="true"></i><span>Carrito</span></label>
+            <select id="unit-select" aria-describedby="unit-note"></select>
+          </div>
+          <p class="unit-note" id="unit-note">Inicia sesión para elegir la unidad.</p>
+          <div class="unit-strip" aria-live="polite">
+            <span class="mini-chip" id="chip-unit" data-s="none"><i class="bi bi-truck-front" aria-hidden="true"></i><span class="chip-k">Unidad</span> <span class="chip-v">—</span></span>
+            <span class="mini-chip" id="chip-esp" data-s="none" title="Presencia del microcontrolador de la unidad"><i class="bi bi-cpu" aria-hidden="true"></i><span class="chip-k">ESP</span> <span class="chip-v">—</span></span>
+            <span class="mini-chip" id="chip-events" data-s="none" title="Eventos de movimiento recibidos"><i class="bi bi-activity" aria-hidden="true"></i><span class="chip-k">Eventos</span> <span class="chip-v">0</span></span>
+          </div>
+        </section>
+        <section class="panel side" aria-label="Consola, leyenda y simulación">
+          <div class="tabs" role="tablist" aria-label="Información">
+            <button type="button" role="tab" id="tab-log" aria-controls="pane-log" aria-selected="true">Consola</button>
+            <button type="button" role="tab" id="tab-legend" aria-controls="pane-legend" aria-selected="false">Leyenda</button>
+            <button type="button" role="tab" id="tab-sim" aria-controls="pane-sim" aria-selected="false">Simular</button>
+          </div>
+          <div class="tab-pane" id="pane-log" role="tabpanel" aria-labelledby="tab-log">
+            <ol class="log" id="log" aria-live="polite" aria-relevant="additions"></ol>
+            <button type="button" class="link-btn log-clear" id="btn-log-clear">Limpiar</button>
+          </div>
+          <div class="tab-pane" id="pane-legend" role="tabpanel" aria-labelledby="tab-legend" hidden>
+            <div class="table-wrap">
+              <table class="legend" id="legend">
+                <caption class="visually-hidden">Comando recibido y lo que hace el modelo 3D</caption>
+                <thead><tr><th scope="col">Comando</th><th scope="col">En el modelo</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="note">Cada movimiento dura lo que indique el evento (1 s si no lo indica) o hasta DETENER, igual que el firmware.</p>
+          </div>
+          <div class="tab-pane" id="pane-sim" role="tabpanel" aria-labelledby="tab-sim" hidden>
+            <p class="test-badge"><i class="bi bi-pc-display" aria-hidden="true"></i> Solo local · no se envía nada</p>
+            <p class="note">Prueba el modelo sin la API: estos botones alimentan solo al gemelo de esta página.</p>
+            <div class="sim-grid" id="sim-grid"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="auth-wrap login-overlay">
+      <div class="auth-box">
+        <div class="auth-brand">
+          <img src="./assets/img/favicon.svg" alt="">
+          <h2>Gemelo 3D</h2>
+          <p>Usa la misma cuenta de CONTROL</p>
+        </div>
+        <form class="auth-form" id="login-form" novalidate hidden>
+          <label class="field"><span>Correo o usuario</span>
+            <input type="text" id="login-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required>
+          </label>
+          <label class="field"><span>Contraseña</span>
+            <input type="password" id="login-pass" autocomplete="current-password" maxlength="200" required>
+          </label>
+          <p class="form-error" id="login-error" role="alert" hidden></p>
+          <button type="submit" class="btn-primary" id="login-submit">Iniciar sesión</button>
+          <p class="note">El token se guarda solo en esta pestaña.</p>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  </main>
+
+  <footer class="app-footer">
+    <span>Gemelo digital 3D · Desarrollado por <strong>Mario García Terrazas</strong><span class="ft-long"> · Instituto Tecnológico de Pachuca · three.js</span> · 2026</span>
+  </footer>
+
+  <div class="toast-zone" id="toast-zone" role="status" aria-live="polite"></div>
+  <script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>
