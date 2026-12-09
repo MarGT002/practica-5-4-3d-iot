@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TwinEngine } from '../assets/js/twin-engine.js';
 
-const CFG = { DEFAULT_MS: 1000, DEFAULT_MS_BY: { ENCENDER: 1000, DEMO: 1500 }, SPEED: 1, TURN_DEG_S: 90, CABIN_DEG_S: 90, BOOM_DEG_S: 30,
-  BOOM_MIN_DEG: -25, BOOM_MAX_DEG: 45, ARENA: 6, HORN_MS: 1000 };
+const CFG = { DEFAULT_MS: 1000, DEFAULT_MS_BY: { ENCENDER: 1000, DEMO: 1500 }, SPEED: 1, TURN_DEG_S: 90, CABIN_DEG_S: 90, BOOM_CYCLE_S: 4,
+  BOOM_MIN_DEG: -8, BOOM_MAX_DEG: 45, ARENA: 6, HORN_MS: 1000 };
 const CODES = { 1: 'AVANZAR', 2: 'RETROCEDER', 3: 'GIRAR_IZQUIERDA', 4: 'GIRAR_DERECHA', 5: 'SUBIR_BRAZO', 6: 'BAJAR_BRAZO',
   7: 'ABRIR_PALA', 8: 'CERRAR_PALA', 9: 'DETENER', 10: 'ENCENDER', 11: 'LUCES', 12: 'BOCINA', 13: 'DEMO' };
 const mk = () => { const t = new TwinEngine(CFG, CODES); t.step(0); return t; };
@@ -53,11 +53,26 @@ test('repetir la orden reinicia su tiempo', () => {
   assert.ok(Math.abs(t.state.z + 1.8) < 0.05, `z=${t.state.z}`);
 });
 
-test('el brazo respeta sus límites', () => {
+test('el brazo es cíclico: mantener BAJAR baja, llega al mínimo y vuelve a subir', () => {
   const t = mk();
-  t.apply({ tipo: 'movimiento', codigo: 5, duracion_ms: 10000 }, 0);
-  run(t, 20, 9000);
-  assert.ok(Math.abs(t.state.boom - (45 * Math.PI) / 180) < 1e-9);
+  const D = Math.PI / 180;
+  t.apply({ tipo: 'movimiento', codigo: 6, duracion_ms: 4000 }, 0);
+  const seen = [];
+  for (let ms = 20; ms <= 4000; ms += 20) { t.step(ms); seen.push(t.state.boom / D); }
+  assert.ok(seen[5] < 10, 'primero baja');
+  const min = Math.min(...seen);
+  const max = Math.max(...seen);
+  assert.ok(Math.abs(min + 8) < 0.5, `mínimo ${min}`);
+  assert.ok(Math.abs(max - 45) < 0.5, `máximo ${max}`);
+  assert.ok(seen.indexOf(min) < seen.indexOf(max), 'después del mínimo sube hasta el máximo');
+  assert.ok(Math.abs(seen.at(-1) - 10) < 1, `al completar el ciclo vuelve a 10° (${seen.at(-1)})`);
+});
+
+test('SUBIR recorre el ciclo en sentido contrario (primero sube)', () => {
+  const t = mk();
+  t.apply({ tipo: 'movimiento', codigo: 5, duracion_ms: 300 }, 0);
+  run(t, 20, 400);
+  assert.ok(t.state.boom > (10 * Math.PI) / 180);
 });
 
 test('luces y encendido alternan; bocina es temporal; eventos ajenos se ignoran', () => {

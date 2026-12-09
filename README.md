@@ -29,7 +29,7 @@ La página se suscribe al mismo canal WSS de la unidad (`/ws/vehiculos/{id}`) qu
 |---|---|
 | `AVANZAR` (1) / `RETROCEDER` (2) | Traslada el vehículo hacia adelante o atrás; los rodillos giran |
 | `GIRAR_IZQUIERDA` (3) / `GIRAR_DERECHA` (4) | Gira todo el vehículo (orugas en sentidos opuestos) |
-| `SUBIR_BRAZO` (5) / `BAJAR_BRAZO` (6) | Sube o baja el brazo, con límites de −25° a 45° |
+| `SUBIR_BRAZO` (5) / `BAJAR_BRAZO` (6) | El brazo es **cíclico**, como el del carrito: si se mantiene BAJAR, baja hasta el punto más bajo (el cucharón queda sobre el suelo) y vuelve a subir, sin fin; SUBIR recorre el ciclo al revés. Un ciclo dura 4 s (`BOOM_CYCLE_S`) |
 | `ABRIR_PALA` (7) / `CERRAR_PALA` (8) | Gira **solo la cabina** a la izquierda o a la derecha (así está cableado el carrito) |
 | `DETENER` (9) | Libera todas las salidas |
 | `ENCENDER` (10) | Alterna la baliza naranja y el humo del escape |
@@ -74,7 +74,7 @@ tests/twin-engine.test.mjs
 ## Pruebas
 
 ```bash
-npm test      # node --test: duración de pulsos, prioridad del código, DETENER, duracion_ms de demo, límites, luces/encendido/bocina
+npm test      # node --test: duración de pulsos, prioridad del código, DETENER, duracion_ms de demo, brazo cíclico, luces/encendido/bocina
 ```
 
 Prueba funcional en local contra la API real: se enviaron órdenes por REST desde otra sesión y la página las recibió por WSS y movió el modelo (avance, cabina, brazo, luces, encendido, giro y DETENER). La página no tiene desplazamiento en 1366×768 ni en 390×780.
@@ -87,6 +87,6 @@ Prueba funcional en local contra la API real: se enviaron órdenes por REST desd
 ## Limitaciones
 
 - El vehículo real **no tiene sensores de posición**. El modelo muestra lo que el vehículo recibió, no lo que hizo: si una oruga patina o la batería está baja, el real y el virtual se separan. Con «Volver al origen» se alinean de nuevo a mano.
-- Las velocidades del modelo son aproximadas (`CONFIG.TWIN`) y se ajustan midiendo el carrito real.
+- Las velocidades del modelo son aproximadas (`CONFIG.TWIN`) y se ajustan midiendo el carrito real; por ejemplo, `BOOM_CYCLE_S` es el tiempo que tarda el brazo en bajar y volver a subir.
 - LUCES y ENCENDER alternan su estado. Si la página se abre cuando ya estaban encendidos, el modelo empieza apagado.
 - Si se cae el WSS, el modelo se detiene, porque no se sabe qué hace el vehículo real.
