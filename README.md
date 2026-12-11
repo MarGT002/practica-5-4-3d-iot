@@ -10,53 +10,44 @@ Autor: **Mario García Terrazas** · Instituto Tecnológico de Pachuca · 2026
 
 ## Cómo funciona
 
+Página de **observación** del gemelo digital de la práctica 5.4. Usa el mismo modelo articulado de la excavadora 970 (`assets/models/excavadora_970.glb`) y los mismos módulos que CONTROL; su documentación completa está en el README de CONTROL, rama `practica-5-4-gemelo-digital`, sección «Práctica 5.4».
+
 ```
 CONTROL / Visión / Sensores / Voz / Demo ──POST──▶ API FastAPI (EC2) ──WSS──▶ ESP8266 (vehículo real)
-                                                          │
-                                                          └──WSS──▶ esta página ─▶ TwinEngine ─▶ ExcavatorView (three.js)
+                                                          └──WSS──▶ esta página ─▶ twin-sync ─▶ twin-motion ─▶ twin-model (three.js)
 ```
 
-La página se suscribe al mismo canal WSS de la unidad (`/ws/vehiculos/{id}`) que usa CONTROL. Aplica los eventos `movimiento`, `demo_movimiento` y `detener` igual que el firmware (`excavadora_completo.ino`):
-
-- Cada orden activa su salida durante `duracion_ms`. Si el evento no la trae, dura 1000 ms (ENCENDER 1000 ms, DEMO 1500 ms).
-- Repetir la orden reinicia su tiempo, y varias salidas pueden estar activas a la vez (por ejemplo, avanzar y subir el brazo).
-- **DETENER** libera todo al instante.
-- El comando se identifica primero por **código** (como el firmware) y después por nombre.
-
-**Esta página solo observa:** no tiene ninguna función para enviar movimientos. La pestaña «Simular» mueve únicamente el modelo de esta página, sin llamar a la API.
+- **Observar WSS (REAL)**, el modo inicial: el modelo se mueve solo con eventos WSS válidos (`movimiento`, `demo_movimiento`, `detener`) de la unidad elegida. Se ignoran duplicados, eventos obsoletos y códigos desconocidos.
+- **Simular aquí (DEMO)**: los botones de la pestaña «Simular» mueven solo el modelo de esta página; el WSS deja de moverlo.
+- Si se cae el WSS, el modelo se detiene y su pose se marca como **desconocida**. Al reconectar no se reproducen órdenes antiguas.
+- **Esta página no envía movimientos:** no tiene ninguna función para hacerlo.
 
 | Comando (código) | En el modelo |
 |---|---|
-| `AVANZAR` (1) / `RETROCEDER` (2) | Traslada el vehículo hacia adelante o atrás; los rodillos giran |
-| `GIRAR_IZQUIERDA` (3) / `GIRAR_DERECHA` (4) | Gira todo el vehículo (orugas en sentidos opuestos) |
-| `SUBIR_BRAZO` (5) / `BAJAR_BRAZO` (6) | El brazo es **cíclico**, como el del carrito: si se mantiene BAJAR, baja hasta el punto más bajo (el cucharón queda sobre el suelo) y vuelve a subir, sin fin; SUBIR recorre el ciclo al revés. Un ciclo dura 4 s (`BOOM_CYCLE_S`) |
-| `ABRIR_PALA` (7) / `CERRAR_PALA` (8) | Gira **solo la cabina** a la izquierda o a la derecha (así está cableado el carrito) |
+| `AVANZAR` (1) / `RETROCEDER` (2) | Traslación; las orugas y sus ruedas giran |
+| `GIRAR_IZQUIERDA` (3) / `GIRAR_DERECHA` (4) | Giro con orugas en sentidos opuestos: `v=(vR+vL)/2`, `ω=(vR−vL)/separación` |
+| `SUBIR_BRAZO` (5) / `BAJAR_BRAZO` (6) | Brazo **cíclico** como el del carrito: baja hasta el punto más bajo y vuelve a subir, sin atravesar el suelo |
+| `ABRIR_PALA` (7) / `CERRAR_PALA` (8) | Gira **solo la cabina** |
 | `DETENER` (9) | Libera todas las salidas |
-| `ENCENDER` (10) | Alterna la baliza naranja y el humo del escape |
-| `LUCES` (11) | Alterna los faros (luz sobre el piso) |
+| `ENCENDER` (10) | Alterna el motor (vibración leve, representación) |
+| `LUCES` (11) | Alterna el LED de la jaula |
 | `BOCINA` (12) | Ondas de sonido durante 1 s |
-| `DEMO` (13) | Balanceo de cabina y brazo durante 4 s; es una **representación**, porque la demo es interna del carrito |
+| `DEMO` (13) | Balanceo de cabina y brazo durante 4 s (representación de la demo interna del carrito) |
 
 ## Archivos
 
 ```
 index.html
 assets/
-├── css/styles.css                  disposición propia (+ ecosistema*.css = estilo de CONTROL)
-├── img/favicon.svg
-├── vendor/three-bundle.min.js      three.js r187 (solo las clases usadas + OrbitControls), licencia MIT
+├── css/styles.css, twin.css, ecosistema*.css
+├── models/excavadora_970.glb       modelo articulado (363 KB), generado desde el .scad (repo CONTROL, carpeta modelo/)
 └── js/
-    ├── app.js                      sesión, unidad, WSS, lecturas, bucle de animación
-    ├── twin-engine.js              eventos WSS → estado del modelo (sin DOM ni three.js; con pruebas)
-    ├── excavator-3d.js             escena three.js y modelo procedural (orugas, cabina, brazo, balancín, cucharón)
-    ├── config.js                   rutas, velocidades del modelo, códigos
-    └── api-client.js, ws-client.js, site-session.js, ui.js, theme*.js
-tests/twin-engine.test.mjs
+    ├── app.js                      sesión, unidad, WSS, lecturas
+    ├── twin/                       twin-config, twin-motion, twin-sync, twin-model, twin-viewer (iguales a CONTROL)
+    ├── vendor/three-bundle.min.js  three.js r187 + OrbitControls + GLTFLoader (licencia MIT)
+    └── api-client.js, ws-client.js, site-session.js, ui.js, theme*.js, config.js
+tests/twin.test.mjs
 ```
-
-- `twin-engine.js` y `excavator-3d.js` son los mismos archivos que usa CONTROL (`assets/js/twin/`).
-- three.js está empaquetado localmente con esbuild y no se carga de un CDN: así funciona con la política CSP `script-src 'self'`.
-- El modelo se construye con primitivas, sin descargar archivos 3D.
 
 ## Uso
 
@@ -67,14 +58,14 @@ tests/twin-engine.test.mjs
    - arrastrar para girar la cámara;
    - rueda o pellizco para el zoom;
    - **Seguir**: la cámara acompaña al vehículo;
-   - **Centrar cámara**;
-   - **Volver al origen**: solo mueve el modelo;
-   - **Borrar rastro**.
+   - **Restablecer vista**;
+   - **Volver al origen**: solo mueve el modelo y quita la marca de pose desconocida;
+   - **Pantalla completa**, cuando el navegador la permite.
 
 ## Pruebas
 
 ```bash
-npm test      # node --test: duración de pulsos, prioridad del código, DETENER, duracion_ms de demo, brazo cíclico, luces/encendido/bocina
+npm test      # node --test: cinemática (límites, signos, orugas, brazo cíclico, STOP) y sincronización (filtros, duplicados, obsoletos, DEMO aislado, desconexión)
 ```
 
 Prueba funcional en local contra la API real: se enviaron órdenes por REST desde otra sesión y la página las recibió por WSS y movió el modelo (avance, cabina, brazo, luces, encendido, giro y DETENER). La página no tiene desplazamiento en 1366×768 ni en 390×780.
@@ -87,6 +78,6 @@ Prueba funcional en local contra la API real: se enviaron órdenes por REST desd
 ## Limitaciones
 
 - El vehículo real **no tiene sensores de posición**. El modelo muestra lo que el vehículo recibió, no lo que hizo: si una oruga patina o la batería está baja, el real y el virtual se separan. Con «Volver al origen» se alinean de nuevo a mano.
-- Las velocidades del modelo son aproximadas (`CONFIG.TWIN`) y se ajustan midiendo el carrito real; por ejemplo, `BOOM_CYCLE_S` es el tiempo que tarda el brazo en bajar y volver a subir.
+- Las velocidades del modelo son estimadas (`TWIN_CONFIG.MOTION` en `assets/js/twin/twin-config.js`) y se ajustan midiendo el carrito real; por ejemplo, `BOOM_CYCLE_S` es el tiempo que tarda el brazo en bajar y volver a subir.
 - LUCES y ENCENDER alternan su estado. Si la página se abre cuando ya estaban encendidos, el modelo empieza apagado.
 - Si se cae el WSS, el modelo se detiene, porque no se sabe qué hace el vehículo real.

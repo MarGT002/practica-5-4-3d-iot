@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { ApiClient } from './api-client.js';
 import { WsClient } from './ws-client.js';
-import { TwinEngine } from './twin-engine.js';
+import { mountTwin, MODES } from './twin/twin-viewer.js';
 import * as ui from './ui.js';
 import { initTheme } from './theme.js';
 import { integrated, goLogin, pickUnit, savePreferredUnit, onSharedLogout } from './site-session.js';
@@ -15,16 +15,15 @@ const $ = (id) => document.getElementById(id);
 const L = CONFIG.LABELS;
 const MODEL = {
   AVANZAR: 'Avanza el vehículo', RETROCEDER: 'Retrocede el vehículo', GIRAR_IZQUIERDA: 'Gira todo el vehículo (orugas)',
-  GIRAR_DERECHA: 'Gira todo el vehículo (orugas)', SUBIR_BRAZO: 'Sube el brazo', BAJAR_BRAZO: 'Baja el brazo',
+  GIRAR_DERECHA: 'Gira todo el vehículo (orugas)', SUBIR_BRAZO: 'Brazo cíclico (sube, llega arriba y baja)', BAJAR_BRAZO: 'Brazo cíclico (baja, llega abajo y sube)',
   ABRIR_PALA: 'Gira solo la cabina a la izquierda', CERRAR_PALA: 'Gira solo la cabina a la derecha',
-  DETENER: 'Libera todas las salidas', ENCENDER: 'Alterna baliza y humo del escape', LUCES: 'Alterna los faros',
+  DETENER: 'Libera todas las salidas', ENCENDER: 'Alterna el motor (vibración leve, representación)', LUCES: 'Alterna el LED de la jaula',
   BOCINA: 'Ondas de sonido', DEMO: 'Balanceo de cabina y brazo (representación)'
 };
 
 const api = new ApiClient();
-const twin = new TwinEngine(CONFIG.TWIN, CONFIG.CODES);
+let twin = null;   // gemelo (twin-viewer): REAL = observa los eventos WSS de la unidad; DEMO = simulación local
 const ws = new WsClient({ onStatus: onWsStatus, onMessage: onWsMessage, onLog: (l, m) => ui.log(l === 'info' ? 'ws' : l, m) });
-let view = null;
 let unit = null;
 let events = 0;
 let lastUi = 0;
@@ -40,8 +39,8 @@ renderLegend();
 renderSim();
 bindUi();
 ui.log('info', `Gemelo 3D listo. API: ${CONFIG.API_BASE_URL}. Esta página solo observa (no envía movimientos).`);
-await initView();
-requestAnimationFrame(frame);
+twin = mountTwin($('twin'), { mode: MODES.REAL });
+setInterval(() => paintReadouts(twin.sync.state), 150);
 checkHealth();
 setInterval(checkHealth, CONFIG.HEALTH_INTERVAL_MS);
 if (integrated) {
@@ -49,39 +48,14 @@ if (integrated) {
   else api.me().then(afterLogin, (e) => { if (e.status !== 401) ui.log('error', `No se pudo validar la sesión: ${e.message}`); });
 } else if (api.loggedIn) afterLogin(); else showLogin();
 
-async function initView() {
-  try {
-    const { ExcavatorView } = await import('./excavator-3d.js');
-    if (!ExcavatorView.supported()) throw new Error('WebGL no disponible');
-    view = new ExcavatorView($('scene'));
-  } catch (e) {
-    $('scene-fallback').hidden = false;
-    ui.log('error', `No se pudo iniciar el modelo 3D: ${e.message}`);
-  }
-}
-
-// ---------------------------------------------------------------- bucle
-function frame(now) {
-  const s = twin.step(now);
-  view?.render(s, now);
-  if (now - lastUi > 150) { lastUi = now; paintReadouts(s); }
-  requestAnimationFrame(frame);
-}
-
 const d = (r) => `${Math.round((r * 180) / Math.PI)}°`;
 function paintReadouts(s) {
-  ui.readout('ro-pos', `x ${s.x.toFixed(2)} · z ${s.z.toFixed(2)} · ${d(s.heading)}`);
+  ui.readout('ro-pos', `x ${(s.x * 100).toFixed(1)} · z ${(s.z * 100).toFixed(1)} cm · ${d(s.heading)}`, '', twin.sync.poseUnknown ? 'pose DESCONOCIDA (se perdió el WSS)' : 'pose estimada desde el origen');
   ui.readout('ro-arm', `cabina ${d(s.cabin)} · brazo ${d(s.boom)}`);
   ui.readout('ro-fx', `luces ${s.lights ? 'ON' : 'off'} · motor ${s.power ? 'ON' : 'off'}`, s.lights || s.power ? 'ok' : '');
   const fx = [s.horn && 'Bocina', s.demo && 'Demo'].filter(Boolean);
   ui.readout('ro-active', s.active.length || fx.length ? [...s.active.map((n) => L[n] ?? n), ...fx].join(' + ') : 'ninguna', s.active.length ? 'ok' : '');
-  const hud = $('hud');
-  const want = [...s.active.map((n) => [L[n] ?? n, 'move']), ...fx.map((n) => [n, 'fx'])];
-  if (hud.dataset.sig !== want.join()) {
-    hud.dataset.sig = want.join();
-    hud.replaceChildren(...want.map(([t, k]) => ui.el('li', { dataset: { k } }, t)));
-    document.querySelectorAll('#legend tbody tr').forEach((tr) => tr.classList.toggle('is-live', s.active.includes(tr.dataset.cmd)));
-  }
+  document.querySelectorAll('#legend tbody tr').forEach((tr) => tr.classList.toggle('is-live', s.active.includes(tr.dataset.cmd)));
   const badge = $('twin-badge');
   const st = ws.status !== 'ONLINE' ? 'OFF' : s.active.length ? 'MOVING' : 'LIVE';
   if (badge.dataset.state !== st) {
@@ -96,7 +70,8 @@ function onWsStatus(status, prev, reason) {
   const [s, txt] = map[status] ?? ['off', status];
   ui.chip('chip-ws', s, txt, reason || undefined);
   if (reason) ui.log(status === 'FAILED' ? 'error' : 'warn', reason);
-  if (status !== 'ONLINE' && twin.state.active.length) { twin.stopAll(); ui.log('warn', 'WSS caído: el modelo se detiene (no se sabe qué hace el vehículo real)'); }
+  twin?.connection(status === 'ONLINE');
+  if (status !== 'ONLINE' && prev === 'ONLINE' && twin?.sync.mode === MODES.REAL) ui.log('warn', 'WSS caído: el modelo se detiene y su pose queda DESCONOCIDA (no se sabe qué hace el vehículo real)');
 }
 
 function onWsMessage(m) {
@@ -113,7 +88,8 @@ function onWsMessage(m) {
     case 'movimiento':
     case 'demo_movimiento':
     case 'detener': {
-      const name = twin.apply(m, performance.now());
+      const r = twin.wss(m);
+      const name = r.ok ? r.name : null;
       events++;
       ui.chip('chip-events', 'ok', String(events));
       const src = m.tipo === 'demo_movimiento' ? `demo #${m.id_demo} paso ${m.orden}` : m.origen ? `origen ${m.origen}` : 'seguridad';
@@ -123,10 +99,10 @@ function onWsMessage(m) {
     }
     case 'demo_inicio': ui.log('ws', `Demo «${m.nombre}» iniciada (${m.total_movimientos} pasos)`); break;
     case 'demo_fin': ui.log('ws', 'Demo terminada'); break;
-    case 'demo_cancelada': twin.stopAll(); ui.log('warn', 'Demo cancelada'); break;
+    case 'demo_cancelada': twin.stop(); ui.log('warn', 'Demo cancelada'); break;
     case 'acceso_revocado':
     case 'reserva_fin':
-      twin.stopAll();
+      twin.stop();
       ui.log('warn', `Acceso terminado por el backend (${m.tipo})`);
       ws.disconnect();
       break;
@@ -210,9 +186,7 @@ async function afterLogin() {
 
 async function selectUnit(id) {
   ws.disconnect();
-  twin.reset();
-  view?.clearTrail();
-  view?.resetCamera();
+  twin.setVehicle(id);
   events = 0;
   ui.chip('chip-events', 'off', '0');
   try {
@@ -258,14 +232,8 @@ function renderSim() {
 }
 
 function bindUi() {
-  $('btn-follow').addEventListener('click', (e) => {
-    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
-    e.currentTarget.setAttribute('aria-pressed', String(on));
-    if (view) view.follow = on;
-  });
-  $('btn-center').addEventListener('click', () => view?.resetCamera());
-  $('btn-reset').addEventListener('click', () => { twin.reset(); view?.clearTrail(); view?.resetCamera(); ui.log('info', 'Modelo devuelto al origen (el vehículo real no cambia)'); });
-  $('btn-trail').addEventListener('click', () => view?.clearTrail());
+  $('btn-observe').addEventListener('click', () => setMode(MODES.REAL));
+  $('btn-simulate').addEventListener('click', () => setMode(MODES.DEMO));
   $('btn-log-clear').addEventListener('click', ui.clearLog);
   $('login-form').addEventListener('submit', login);
   $('btn-logout').addEventListener('click', logout);
@@ -274,7 +242,16 @@ function bindUi() {
     const b = e.target.closest('button[data-code]');
     if (!b) return;
     const codigo = Number(b.dataset.code);
-    twin.apply({ tipo: 'movimiento', codigo, comando: CONFIG.CODES[codigo] }, performance.now());
+    if (twin.sync.mode !== MODES.DEMO) setMode(MODES.DEMO);
+    twin.local(CONFIG.CODES[codigo]);
     ui.log('sim', `SIMULADO (solo en esta página) ${CONFIG.CODES[codigo]}`);
   });
+}
+
+/** REAL: el modelo solo se mueve con eventos WSS válidos. DEMO: simulación local aislada (el WSS no lo mueve). */
+function setMode(mode) {
+  twin.setMode(mode);
+  $('btn-observe').setAttribute('aria-checked', String(mode === MODES.REAL));
+  $('btn-simulate').setAttribute('aria-checked', String(mode === MODES.DEMO));
+  ui.log('info', mode === MODES.REAL ? 'Modo REAL: el modelo replica los eventos WSS de la unidad' : 'Modo DEMO: simulación local; los eventos WSS no mueven el modelo');
 }

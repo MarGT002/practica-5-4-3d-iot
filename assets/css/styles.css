@@ -123,3 +123,7 @@ dd[data-s="sim"] { color: var(--accent); }
 @media (max-height: 760px) and (min-width: 700px) { .readouts dd.sub { display: none; } }
 @media (hover: none) { .btn-aux:hover:not(:disabled) { background: var(--panel); border-color: var(--line); } }
 .brand-kicker { white-space: nowrap; }
+
+/* ---------- Gemelo digital 3D (práctica 5.4): elemento principal ---------- */
+.twin-main { flex: 1; min-height: 0; }
+.btn-tool[aria-checked="true"] { background: var(--grad); color: #fff; border-color: transparent; }

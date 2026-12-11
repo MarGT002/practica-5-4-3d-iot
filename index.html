@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./assets/css/ecosistema.css">
   <link rel="stylesheet" href="./assets/css/ecosistema-admin.css">
   <link rel="stylesheet" href="./assets/css/styles.css">
+  <link rel="stylesheet" href="./assets/css/twin.css">
 </head>
 <body class="app-3d">
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -85,19 +86,13 @@
             <h2 class="panel-title"><i class="bi bi-box" aria-hidden="true"></i> Gemelo 3D</h2>
             <span class="mode-badge" id="twin-badge" data-state="IDLE" aria-live="polite">En espera</span>
           </div>
-          <div class="scene-wrap">
-            <div class="scene" id="scene"></div>
-            <ul class="hud" id="hud" aria-label="Salidas activas"></ul>
-            <p class="scene-fallback" id="scene-fallback" hidden>Este navegador no tiene WebGL: no se puede dibujar el modelo 3D. La consola y las lecturas siguen funcionando.</p>
-          </div>
+          <div class="twin-host twin-main" id="twin" aria-label="Gemelo digital 3D"></div>
         </section>
 
-        <div class="toolbar-row" role="toolbar" aria-label="Vista">
+        <div class="toolbar-row" role="radiogroup" aria-label="Fuente del modelo">
           <div class="tb-group">
-            <button type="button" class="btn-aux btn-tool" id="btn-follow" aria-pressed="true"><i class="bi bi-crosshair" aria-hidden="true"></i><span>Seguir</span></button>
-            <button type="button" class="btn-aux btn-tool" id="btn-center"><i class="bi bi-camera" aria-hidden="true"></i><span>Centrar cámara</span></button>
-            <button type="button" class="btn-aux btn-tool" id="btn-reset"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Volver al origen</span></button>
-            <button type="button" class="btn-aux btn-tool" id="btn-trail"><i class="bi bi-eraser" aria-hidden="true"></i><span>Borrar rastro</span></button>
+            <button type="button" class="btn-aux btn-tool" id="btn-observe" role="radio" aria-checked="true"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Observar WSS (REAL)</span></button>
+            <button type="button" class="btn-aux btn-tool" id="btn-simulate" role="radio" aria-checked="false"><i class="bi bi-pc-display" aria-hidden="true"></i><span>Simular aquí (DEMO)</span></button>
           </div>
         </div>
 
