@@ -18,7 +18,7 @@ const MODEL = {
   GIRAR_DERECHA: 'Gira todo el vehículo (orugas)', SUBIR_BRAZO: 'Brazo cíclico (sube, llega arriba y baja)', BAJAR_BRAZO: 'Brazo cíclico (baja, llega abajo y sube)',
   ABRIR_PALA: 'Gira solo la cabina a la izquierda', CERRAR_PALA: 'Gira solo la cabina a la derecha',
   DETENER: 'Libera todas las salidas', ENCENDER: 'Alterna el motor (vibración leve, representación)', LUCES: 'Alterna el LED de la jaula',
-  BOCINA: 'Ondas de sonido', DEMO: 'Balanceo de cabina y brazo (representación)'
+  BOCINA: 'Ondas de sonido', DEMO: 'Rutina del carrito: avanza y regresa, gira izq./der., cabina izq./der., sube y baja el brazo'
 };
 
 const api = new ApiClient();

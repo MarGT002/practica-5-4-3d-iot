@@ -32,7 +32,7 @@ CONTROL / Visión / Sensores / Voz / Demo ──POST──▶ API FastAPI (EC2) 
 | `ENCENDER` (10) | Alterna el motor (vibración leve, representación) |
 | `LUCES` (11) | Alterna el LED de la jaula |
 | `BOCINA` (12) | Ondas de sonido durante 1 s |
-| `DEMO` (13) | Balanceo de cabina y brazo durante 4 s (representación de la demo interna del carrito) |
+| `DEMO` (13) | Rutina interna del carrito, según se observó en el real: avanza ~6.5 cm y regresa, gira a la izquierda y a la derecha, cabina a la izquierda y a la derecha, sube y baja el brazo. Termina en la pose original, sin luces ni bocina. Las duraciones son estimadas (`DEMO_SEQUENCE`). |
 
 ## Archivos
 
